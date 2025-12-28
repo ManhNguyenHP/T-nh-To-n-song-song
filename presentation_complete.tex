@@ -1,0 +1,917 @@
+\documentclass[t, aspectratio=169]{beamer}
+\usepackage[utf8]{vietnam}
+\usepackage{amsthm,amsmath,amssymb}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{booktabs}
+
+% --- CẤU HÌNH LỀ VÀ THEME HUST ---
+\def\slideContentLeftMargin{0.5cm}
+\def\slideContentRightMargin{1cm}
+\def\hustHeaderHeight{1cm}
+\def\slideContentBotMargin{3.5cm}
+
+% Load theme HUST (Giả sử bạn đã có file beamerthemeHUST.sty)
+\usepackage[blue, 169]{beamerthemeHUST}
+
+% --- CẤU HÌNH TRANG TITLE ---
+\renewcommand{\titlePageTitleX}{-0.5cm}
+\renewcommand{\titlePageTitleY}{-0.5cm}
+\renewcommand{\hustTitleAlign}{\alignLeft}
+\renewcommand{\hustSubtitleAlign}{\alignLeft}
+\renewcommand{\hustAuthorAlign}{\alignLeft}
+\renewcommand{\hustInstAlign}{\alignLeft}
+
+% --- THÔNG TIN BÁO CÁO ---
+\title{BÁO CÁO MÔN HỌC}
+\extrasubtitle{TÍNH TOÁN SONG SONG}
+\author{\texorpdfstring{Nhóm 17}{Tên thành viên}}
+\institute{Đại học Bách Khoa Hà Nội}
+\date{\today}
+
+\begin{document}
+
+% Trang bìa và giới thiệu
+\hustintropage{}
+\husttitlepage
+
+\begin{frame}{Nội dung trình bày}
+    \tableofcontents
+\end{frame}
+
+\resetPageCount
+\showPageNumber
+
+% =================================================================
+% PHẦN 1: TỔNG QUAN VỀ OPENMP (CHỈ LÝ THUYẾT)
+% =================================================================
+\useStyleHustFull
+\useThinBar
+
+\section{Tổng quan về OpenMP}
+
+\begin{frame}{1. Tổng quan và Mô hình Fork-Join}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \textbf{OpenMP (Open Multi-Processing):}
+            \begin{itemize}
+                \item Là API hỗ trợ lập trình song song trên hệ thống bộ nhớ chia sẻ (Shared Memory).
+                \item Hỗ trợ C/C++, Fortran qua các chỉ thị \texttt{\#pragma}.
+            \end{itemize}
+            
+            \vspace{0.2cm}
+            \textbf{Mô hình Fork-Join:}
+            \begin{itemize}
+                \item \textbf{Master Thread:} Chạy tuần tự đến khi gặp vùng song song.
+                \item \textbf{Fork:} Tạo ra nhóm (team) các luồng để xử lý song song.
+                \item \textbf{Join:} Đồng bộ và hủy các luồng con, quay lại tuần tự.
+            \end{itemize}
+        \end{column}
+        
+        \begin{column}{0.45\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=\linewidth]{fork.jpg}
+                \caption{Cơ chế Fork-Join}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{2. Các chỉ thị biên dịch cốt lõi}
+    \textbf{Cú pháp cơ bản:} \texttt{\#pragma omp <tên\_chỉ\_thị> [mệnh\_đề]}
+    
+    \vspace{0.3cm}
+    \begin{block}{1. Vùng song song (Parallel Region)}
+        \texttt{\#pragma omp parallel}: Tạo ra các luồng thực thi đoạn mã bên trong.
+    \end{block}
+
+    \begin{block}{2. Chia sẻ công việc (Work Sharing)}
+        Phân chia các vòng lặp hoặc tác vụ cho các luồng:
+        \begin{itemize}
+            \item \textbf{\texttt{\#pragma omp for}} (Quan trọng nhất): Tự động chia các vòng lặp \texttt{for} cho các luồng.
+            \item \textbf{Lập lịch (Schedule):} 
+                \begin{itemize}
+                    \item \textit{Static}: Chia đều cố định (nhanh, ít overhead).
+                    \item \textit{Dynamic/Guided}: Chia động (cân bằng tải tốt hơn).
+                \end{itemize}
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{3. Quản lý dữ liệu và Đồng bộ hóa}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{Phạm vi biến (Data Scoping)}
+            \begin{itemize}
+                \item \texttt{shared}: Biến dùng chung (mặc định), cần cẩn thận Race Condition.
+                \item \texttt{private}: Mỗi luồng có bản sao riêng (không khởi tạo).
+                \item \texttt{reduction}: Gom kết quả từ các luồng (dùng cho tính tổng, tích vô hướng).
+            \end{itemize}
+        \end{column}
+
+        \begin{column}{0.48\textwidth}
+            \textbf{Đồng bộ hóa (Synchronization)}
+            \begin{itemize}
+                \item \texttt{critical}: Chỉ 1 luồng chạy tại 1 thời điểm (tránh xung đột ghi).
+                \item \texttt{barrier}: Điểm dừng chờ tất cả các luồng.
+            \end{itemize}
+            
+            \vspace{0.2cm}
+            \textbf{Hàm Runtime thường dùng:}
+            \begin{itemize}
+                \item \texttt{omp\_get\_thread\_num()}: Lấy ID luồng.
+                \item \texttt{omp\_get\_wtime()}: Đo thời gian thực thi.
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+%=======================================================
+\section{Bài toán Tích vô hướng: 3 Thuật toán Song Song}
+
+\begin{frame}{1. Tổng quan bài toán}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{Định nghĩa:}
+            \[ s = \sum_{i=0}^{N-1} a_i \cdot b_i \]
+            
+            \textbf{Thuật toán tuần tự:}
+            \begin{enumerate}
+                \item Khởi tạo $s=0$.
+                \item Vòng lặp $i: 0 \to N-1$:
+                \begin{itemize}
+                    \item Tính tích $p = a_i \cdot b_i$.
+                    \item Cộng dồn $s += p$.
+                \end{itemize}
+            \end{enumerate}
+        \end{column}
+        
+        \begin{column}{0.48\textwidth}
+            \textbf{Đặc điểm tính toán:}
+            \begin{itemize}
+                \item Độ phức tạp: $O(N)$.
+                \item Truy cập bộ nhớ tuần tự (Memory bound).
+                \item Các phép nhân độc lập $\to$ Tiềm năng song song cao.
+            \end{itemize}
+            
+            \vspace{0.3cm}
+            \textbf{Mục tiêu nghiên cứu:}
+            \begin{itemize}
+                \item So sánh 3 \textbf{approaches} khác nhau
+                \item Đánh giá hiệu năng trên các kích thước dữ liệu khác nhau
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{2. Ba chiến lược song song hóa với OpenMP}
+    \begin{block}{Thuật toán 1: Parallel For (Data Parallelism)}
+        \begin{itemize}
+            \item \textbf{Approach:} Chia dữ liệu (array) cho các threads
+            \item \textbf{Cơ chế:} \texttt{\#pragma omp parallel for reduction(+:s)}
+            \item \textbf{Ưu điểm:} Đơn giản nhất, compiler tự optimize
+        \end{itemize}
+    \end{block}
+
+    \begin{block}{Thuật toán 2: Tasks (Task Parallelism)}
+        \begin{itemize}
+            \item \textbf{Approach:} Chia công việc thành tasks đệ quy (divide-and-conquer)
+            \item \textbf{Cơ chế:} \texttt{\#pragma omp task} với recursive splitting
+            \item \textbf{Ưu điểm:} Dynamic scheduling, flexible
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\begin{frame}{2. Ba chiến lược song song hóa với OpenMP (tt)}
+    \begin{block}{Thuật toán 3: Manual Division (Explicit Partitioning)}
+        \begin{itemize}
+            \item \textbf{Approach:} Tự chia thủ công array cho từng thread
+            \item \textbf{Cơ chế:} Manual index calculation, explicit merge
+            \item \textbf{Ưu điểm:} Full control, no contention
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+\section{Kết quả thực nghiệm - Tích vô hướng}
+
+\begin{frame}{3. Cấu hình thực nghiệm}
+    \begin{itemize}
+        \item \textbf{Phần cứng:} 
+            \begin{itemize}
+                \item CPU: Intel gen11 (1135G7) 
+                \item RAM: 8GB+
+            \end{itemize}
+        \item \textbf{Môi trường:} 
+            \begin{itemize}
+                \item OS: Windows
+                \item Compiler: GCC 14.2.0 (Flags: \texttt{-fopenmp})
+            \end{itemize}
+        \item \textbf{Thông số đầu vào:}
+            \begin{itemize}
+                \item Số threads $T \in \{1, 2, 4, 8, 16\}$
+                \item Kích thước vector $N \in \{10^6, 5\cdot10^6, 10^7, 5\cdot10^7\}$
+                \item Mỗi test chạy 10 lần, lấy trung bình
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{4. Phương pháp đo lường}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \textbf{Quy trình:}
+            \begin{itemize}
+                \item Chỉ đo thời gian tính toán (bỏ qua khởi tạo/IO).
+                \item Sử dụng \texttt{omp\_get\_wtime()} để đo chính xác.
+                \item Chạy 10 lần, lấy giá trị trung bình.
+            \end{itemize}
+            \vspace{0.2cm}
+            \textbf{Công thức đánh giá:}
+            \[ Speedup: S(T) = \frac{T_{serial}}{T_{parallel}} \]
+            \[ Efficiency: E(T) = \frac{S(T)}{T} \times 100\% \]
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \textbf{Chỉ số đánh giá:}
+            \begin{itemize}
+                \item \textbf{Speedup:} Tốc độ tăng so với tuần tự
+                \item \textbf{Efficiency:} Hiệu suất sử dụng CPU
+                \item Lý tưởng: $S(T) = T$, $E(T) = 100\%$
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5a. Thuật toán 1 - Parallel For: Thời gian chạy (ms)}
+    \small
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size ($N$)} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            $10^6$       & 2.30 & 1.40 & 1.00 & 0.60 & 0.80 \\ \midrule
+            $5\cdot10^6$ & 11.60 & 6.00 & 3.60 & 2.60 & 2.30 \\ \midrule
+            $10^7$       & 22.90 & 12.80 & 7.40 & 4.50 & 4.90 \\ \midrule
+            $5\cdot10^7$ & 128.00 & 60.70 & 37.20 & 22.70 & 23.00 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup:}
+            \begin{itemize}
+                \item T=8: 3.83x - 5.64x
+                \item T=16: 2.88x - 5.57x
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item $10^6$: 47.9\%
+                \item $5\cdot10^7$: \textbf{70.5\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5b. Thuật toán 2 - Tasks: Thời gian chạy (ms)}
+    \small
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size ($N$)} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            $10^6$       & 2.40 & 1.40 & 1.10 & 0.80 & 0.70 \\ \midrule
+            $5\cdot10^6$ & 11.70 & 6.40 & 4.60 & 3.20 & 2.60 \\ \midrule
+            $10^7$       & 26.40 & 13.90 & 9.30 & 5.90 & 4.90 \\ \midrule
+            $5\cdot10^7$ & 121.00 & 59.50 & 41.90 & 26.30 & 23.60 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup:}
+            \begin{itemize}
+                \item T=8: 3.00x - 4.60x
+                \item T=16: 3.43x - 5.39x
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item $10^6$: 37.5\%
+                \item $5\cdot10^7$: \textbf{57.5\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5c. Thuật toán 3 - Manual: Thời gian chạy (ms)}
+    \small
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size ($N$)} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            $10^6$       & 2.30 & 1.30 & 1.00 & 0.90 & 0.60 \\ \midrule
+            $5\cdot10^6$ & 11.30 & 6.10 & 3.50 & 2.60 & 2.30 \\ \midrule
+            $10^7$       & 23.80 & 12.10 & 7.20 & 4.60 & 4.80 \\ \midrule
+            $5\cdot10^7$ & 119.90 & 61.00 & 37.60 & 22.60 & 24.10 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup:}
+            \begin{itemize}
+                \item T=8: 2.56x - 5.31x
+                \item T=16: 3.83x - 4.98x
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item $10^6$: 31.9\%
+                \item $5\cdot10^7$: \textbf{66.3\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{6. So sánh hiệu năng 3 thuật toán (N=$5\cdot10^7$, T=8)}
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c@{}}
+            \toprule
+            \textbf{Thuật toán} & \textbf{Thời gian (ms)} & \textbf{Speedup} & \textbf{Efficiency} \\ \midrule
+            Parallel For & 22.70 & \textbf{5.64x} & \textbf{70.5\%} \\ \midrule
+            Tasks & 26.30 & 4.60x & 57.5\% \\ \midrule
+            Manual & 22.60 & \textbf{5.31x} & 66.3\% \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \vspace{0.3cm}
+    \textbf{Nhận xét:}
+    \begin{itemize}
+        \item \textbf{Parallel For} nhanh nhất và hiệu quả nhất
+        \item \textbf{Manual} gần bằng Parallel For
+        \item \textbf{Tasks} chậm hơn ~16\% do overhead của task creation
+        \item Speedup cao nhất với vector lớn ($5\cdot10^7$)
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{7. Biểu đồ Speedup - Tích Vô Hướng (N=$5\cdot10^7$)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{dot_product_speedup.png}
+        \caption{Speedup vs Threads - So sánh 3 thuật toán}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{7b. Biểu đồ Efficiency - Tích Vô Hướng (N=$5\cdot10^7$)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{dot_product_efficiency.png}
+        \caption{Efficiency vs Threads - So sánh 3 thuật toán}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{8. Phân tích theo kích thước dữ liệu}
+\begin{columns}[T]
+    \begin{column}{0.48\textwidth}
+        \begin{block}{Vector nhỏ ($N=10^6$)}
+            \begin{itemize}
+                \item Speedup thấp (< 4x với T=8)
+                \item Overhead song song > lợi ích
+                \item \textbf{Tasks} kém nhất (task creation overhead)
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.48\textwidth}
+        \begin{block}{Vector lớn ($N=5\cdot10^7$)}
+            \begin{itemize}
+                \item Speedup cao (> 5x với T=8)
+                \item Overhead nhỏ so với thời gian tính
+                \item \textbf{Parallel For} ≈ \textbf{Manual}
+                \item \textbf{Tasks} chậm hơn ~15--20\%
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+
+\vspace{0.3cm}
+\begin{block}{Kết luận}
+    Hiệu quả song song \textbf{tỷ lệ thuận với kích thước dữ liệu}.  
+    Với $N \geq 10^7$, speedup \textbf{> 5x} là khả thi.
+\end{block}
+\end{frame}
+
+\begin{frame}{9. Đánh giá và Kết luận}
+\begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+        \begin{block}{So sánh 3 Approaches}
+            \begin{itemize}
+                \item \textbf{Parallel For (Data Parallelism):}
+                \begin{itemize}
+                    \item Nhanh nhất, đơn giản nhất
+                    \item Efficiency cao nhất (70\% với T=8, N=5e7)
+                    \item \textbf{Khuyến nghị} cho uniform workload
+                \end{itemize}
+
+                \item \textbf{Tasks (Task Parallelism):}
+                \begin{itemize}
+                    \item Chậm hơn 15--20\% do task overhead
+                    \item Flexibility cao, tốt cho recursive problems
+                    \item \textbf{Không khuyến nghị} cho dot product
+                \end{itemize}
+
+                \item \textbf{Manual (Explicit Partition):}
+                \begin{itemize}
+                    \item Performance gần Parallel For
+                    \item Full control nhưng code phức tạp
+                    \item \textbf{Dùng khi} cần custom optimization
+                \end{itemize}
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.45\textwidth}
+        \begin{block}{Nguyên nhân giới hạn Speedup}
+            \begin{itemize}
+                \item \textbf{Memory-Bound:} Băng thông RAM giới hạn
+                \item \textbf{Overhead:} Fork/join threads, synchronization
+                \item \textbf{False sharing \& cache contention}
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{10. Kết luận tổng quát - Tích Vô Hướng}
+    \textbf{Thành tựu:}
+    \begin{itemize}
+        \item Đạt speedup >5x với vector lớn và 8 threads
+        \item So sánh thành công 3 paradigms: Data, Task, Manual parallelism
+        \item Xác định Parallel For là approach tối ưu cho dot product
+    \end{itemize}
+
+    \vspace{0.3cm}
+    \textbf{Bài học:}
+    \begin{itemize}
+        \item Approach đơn giản (Parallel For) thường là tốt nhất
+        \item Task parallelism phù hợp cho recursive, không phải simple loops
+        \item Memory bandwidth là bottleneck chính của bài toán
+    \end{itemize}
+
+    \vspace{0.3cm}
+    \textbf{Hướng phát triển:}
+    \begin{itemize}
+        \item Tối ưu cache locality, Vectorization (SIMD), Hybrid MPI+OpenMP
+    \end{itemize}
+\end{frame}
+
+%========================================================
+\section{Bài toán Nhân ma trận: 3 Thuật Toán Song Song}
+
+\begin{frame}{1. Tổng quan bài toán Nhân ma trận}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \textbf{Định nghĩa:}
+            Cho $A_{M \times K}, B_{K \times N}$. Tính $C = A \times B$:
+            \[ C_{ij} = \sum_{k=0}^{K-1} A_{ik} \cdot B_{kj} \]
+            
+            \textbf{Độ phức tạp:}
+            \begin{itemize}
+                \item Cơ bản: $O(M \times K \times N)$ 
+                \item Vuông: $O(n^3)$
+                \item Compute-bound với ma trận lớn
+            \end{itemize}
+        \end{column}
+        
+        \begin{column}{0.48\textwidth}
+            \textbf{Đặc điểm tính toán:}
+            \begin{itemize}
+                \item Tính độc lập cao - mỗi $C_{ij}$ độc lập
+                \item Truy cập bộ nhớ lặp lại
+                \item \textbf{Cache locality} rất quan trọng
+            \end{itemize}
+            
+            \vspace{0.2cm}
+            \textbf{Mục tiêu nghiên cứu:}
+            \begin{itemize}
+                \item So sánh 3 \textbf{approaches} khác nhau
+                \item Đánh giá vai trò của cache optimization
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{2. Ba thuật toán song song với OpenMP}
+\begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+        \begin{block}{Thuật toán 1: Simple Parallel (Row-wise)}
+            \begin{itemize}
+                \item \textbf{Approach:} Parallel theo hàng
+                \item \textbf{Code:} \texttt{\#pragma omp parallel for}
+                \item \textbf{Ưu điểm:} Đơn giản, baseline
+                \item \textbf{Nhược điểm:} Cache kém (B column-wise)
+            \end{itemize}
+        \end{block}
+
+        \begin{block}{Thuật toán 2: Tiled / Blocked (Cache-Optimized)}
+            \begin{itemize}
+                \item \textbf{Approach:} Chia ma trận thành tiles ($64\times64$)
+                \item \textbf{Code:} \texttt{collapse(2)} + blocking
+                \item \textbf{Ưu điểm:} Cache-friendly (L1/L2)
+                \item \textbf{Kỳ vọng:} \textbf{Nhanh nhất}
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.42\textwidth}
+        \begin{block}{Thuật toán 3: Outer Product (Column-wise)}
+            \begin{itemize}
+                \item \textbf{Approach:}  
+                $C = \sum A[:,k] \times B[k,:]$
+                \item \textbf{Ưu điểm:} Paradigm khác, thú vị
+                \item \textbf{Nhược điểm:}
+                \begin{itemize}
+                    \item $K$ iterations
+                    \item Fork/join overhead
+                \end{itemize}
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+\end{frame}
+
+\section{Kết quả thực nghiệm - Nhân ma trận}
+
+\begin{frame}{3. Cấu hình thực nghiệm}
+    \begin{itemize}
+        \item \textbf{Phần cứng:} 
+            \begin{itemize}
+                \item CPU: Intel gen11 (1135G7)
+                \item RAM: 8GB+
+            \end{itemize}
+        \item \textbf{Môi trường:} 
+            \begin{itemize}
+                \item OS: Windows
+                \item Compiler: GCC 14.2.0 (Flags: \texttt{-fopenmp})
+            \end{itemize}
+        \item \textbf{Dữ liệu kiểm thử:}
+            \begin{itemize}
+                \item Ma trận vuông: $512 \times 512$, $1024 \times 1024$
+                \item Ma trận không vuông: $1000 \times 500 \times 2000$, $2000 \times 1000 \times 500$
+                \item Threads: $T \in \{1, 2, 4, 8, 16\}$
+            \end{itemize}
+    \end{itemize}
+    \textit{*Hỗ trợ ma trận không vuông - flexible cho real-world!}
+\end{frame}
+
+\begin{frame}{4. Phương pháp đánh giá}
+    \begin{columns}[c]
+        \begin{column}{0.55\textwidth}
+            \textbf{Các chỉ số:}
+            \begin{enumerate}
+                \item \textbf{Time ($T$):} \texttt{omp\_get\_wtime()}
+                \item \textbf{Speedup:} $S(T) = \frac{T_{serial}}{T_{parallel}}$
+                \item \textbf{Efficiency:} $E(T) = \frac{S(T)}{T} \times 100\%$
+            \end{enumerate}
+            \vspace{0.2cm}
+            \textbf{Lưu ý:}
+            \begin{itemize}
+                \item Lý tưởng: $E = 100\%$
+                \item Thực tế: $E < 100\%$ do overhead
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.4\textwidth}
+            \textbf{3 Algorithms:}
+            \begin{itemize}
+                \item Simple: Baseline
+                \item Tiled: Cache-optimized
+                \item Outer: Different paradigm
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5a. Thuật toán 1 - Simple Parallel (Row-wise)}
+    \small
+    \textbf{Thời gian chạy (giây):}
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            512×512              & 0.411 & 0.239 & 0.134 & 0.150 & 0.159 \\ \midrule
+            1024×1024            & 2.639 & 1.383 & 0.849 & 0.813 & 0.822 \\ \midrule
+            1000×500×2000        & 2.422 & 1.391 & 0.973 & 0.713 & 0.716 \\ \midrule
+            2000×1000×500        & 2.363 & 1.315 & 0.771 & 0.697 & 0.683 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \vspace{0.2cm}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup (T=8):}
+            \begin{itemize}
+                \item 512: 2.74x
+                \item 1024: 3.25x
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item 512: 34.3\%
+                \item 1024: \textbf{40.6\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5b. Thuật toán 2 - Tiled Parallel (Cache-Optimized)}
+    \small
+    \textbf{Thời gian chạy (giây):}
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            512×512              & 0.319 & 0.173 & 0.099 & 0.083 & 0.093 \\ \midrule
+            1024×1024            & 2.593 & 1.312 & 0.830 & 0.670 & 0.664 \\ \midrule
+            1000×500×2000        & 2.381 & 1.221 & 0.824 & 0.627 & 0.629 \\ \midrule
+            2000×1000×500        & 2.342 & 1.197 & 0.677 & 0.601 & 0.600 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \vspace{0.2cm}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup (T=8):}
+            \begin{itemize}
+                \item 512: 3.84x
+                \item 1024: \textbf{3.87x}
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item 512: 48.0\%
+                \item 1024: \textbf{48.4\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{5c. Thuật toán 3 - Outer Product (Column-wise)}
+    \small
+    \textbf{Thời gian chạy (giây):}
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c|c|c@{}}
+            \toprule
+            \textbf{Size} & \textbf{T=1} & \textbf{T=2} & \textbf{T=4} & \textbf{T=8} & \textbf{T=16} \\ \midrule
+            512×512              & 0.464 & 0.300 & 0.143 & 0.167 & 0.184 \\ \midrule
+            1024×1024            & 3.680 & 1.830 & 1.223 & 1.198 & 1.133 \\ \midrule
+            1000×500×2000        & 3.242 & 1.674 & 1.054 & 0.944 & 0.972 \\ \midrule
+            2000×1000×500        & 3.296 & 1.850 & 1.128 & 0.969 & 0.990 \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \vspace{0.2cm}
+    \begin{columns}[T]
+        \begin{column}{0.5\textwidth}
+            \textbf{Speedup (T=8):}
+            \begin{itemize}
+                \item 512: 2.78x
+                \item 1024: 3.07x
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \textbf{Efficiency (T=8):}
+            \begin{itemize}
+                \item 512: 34.7\%
+                \item 1024: \textbf{38.4\%}
+            \end{itemize}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{6. So sánh 3 thuật toán (1024×1024, T=8)}
+    \begin{table}
+        \centering
+        \begin{tabular}{@{}l|c|c|c@{}}
+            \toprule
+            \textbf{Thuật toán} & \textbf{Time (s)} & \textbf{Speedup} & \textbf{Efficiency} \\ \midrule
+            Tiled (Cache-Opt)   & \textbf{0.670} & \textbf{3.87x} & \textbf{48.4\%} \\ \midrule
+            Simple (Row-wise)   & 0.813 & 3.25x & 40.6\% \\ \midrule
+            Outer Product       & 1.198 & 3.07x & 38.4\% \\ \bottomrule
+        \end{tabular}
+    \end{table}
+    
+    \vspace{0.3cm}
+    \textbf{Phân tích:}
+    \begin{itemize}
+        \item \textbf{Tiled nhanh nhất}: Nhanh hơn Simple 18\%, nhanh hơn Outer 44\%
+        \item \textbf{Cache locality matters}: Tiled cache-friendly → hiệu quả cao nhất
+        \item \textbf{Outer Product chậm nhất}: K iterations overhead + fork/join
+        \item \textbf{Efficiency < 50\%}: Memory-bound problem
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{7. Biểu đồ Speedup - Nhân Ma Trận (1024×1024)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{matrix_mult_speedup.png}
+        \caption{Speedup vs Threads - So sánh 3 thuật toán}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{7b. Biểu đồ Efficiency - Nhân Ma Trận (1024×1024)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{matrix_mult_efficiency.png}
+        \caption{Efficiency vs Threads - So sánh 3 thuật toán}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{8. Phân tích theo kích thước ma trận}
+\begin{columns}[T]
+    \begin{column}{0.55\textwidth}
+        \begin{block}{Ma trận vuông nhỏ (512$\times$512)}
+            \begin{itemize}
+                \item Tiled tốt nhất (Speedup 3.84x)
+                \item Simple \& Outer tương đương (~2.7x)
+                \item Overhead đáng kể so với compute time
+            \end{itemize}
+        \end{block}
+
+        \begin{block}{Ma trận vuông lớn (1024$\times$1024)}
+            \begin{itemize}
+                \item Speedup tăng cho mọi thuật toán
+                \item Tiled dẫn đầu: 3.87x vs 3.25x vs 3.07x
+                \item Gap Tiled--Simple ổn định (~18\%)
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.45\textwidth}
+        \begin{block}{Ma trận không vuông (2000$\times$1000$\times$500)}
+            \begin{itemize}
+                \item Tất cả algorithms hoạt động tốt
+                \item Tiled: \textbf{3.90x} (hiệu quả nhất)
+                \item Flexible code $\rightarrow$ real-world ready
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{9. Hiện tượng đặc biệt}
+    \begin{alertblock}{Efficiency > 100\% (Super-linear Speedup?)}
+        \textbf{Phát hiện:} Outer Product, 1024×1024, T=2: E(2) = 100.55\%
+        
+        \vspace{0.2cm}
+        \textbf{Giải thích:}
+        \begin{enumerate}
+            \item \textbf{Measurement noise} (Khả năng cao nhất):
+                \begin{itemize}
+                    \item Version 1 thread bị OS interrupt
+                    \item Variation chỉ 0.55\% - trong margin of error
+                \end{itemize}
+            \item \textbf{Cache effects} (Ít khả năng):
+                \begin{itemize}
+                    \item 2 threads → aggregate cache lớn hơn
+                    \item Data fit cache tốt hơn
+                \end{itemize}
+        \end{enumerate}
+        
+        \vspace{0.2cm}
+        \textbf{Kết luận:} Measurement artifact, không phải super-linear thực sự.
+    \end{alertblock}
+\end{frame}
+
+\begin{frame}{10. Đánh giá và Kết luận}
+\begin{columns}[T]
+    \begin{column}{0.58\textwidth}
+        \begin{block}{So sánh 3 Approaches}
+            \begin{itemize}
+                \item \textbf{Tiled (Cache-Optimized):}
+                \begin{itemize}
+                    \item Nhanh nhất – 48.4\% efficiency
+                    \item Cache locality tốt nhất
+                    \item \textbf{Khuyến nghị} cho production
+                \end{itemize}
+
+                \item \textbf{Simple (Row-wise):}
+                \begin{itemize}
+                    \item Baseline vững – 40.6\% efficiency
+                    \item Đơn giản nhưng chậm hơn ~18\%
+                    \item Educational value
+                \end{itemize}
+
+                \item \textbf{Outer Product:}
+                \begin{itemize}
+                    \item Chậm nhất – 38.4\% efficiency
+                    \item Fork/join overhead cao
+                    \item Paradigm khác, không practical
+                \end{itemize}
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.42\textwidth}
+        \begin{block}{Bài học quan trọng}
+            \begin{itemize}
+                \item \textbf{Cache > Parallelism}  
+                (Tiled 2T > Simple 8T)
+                \item \textbf{Efficiency limit $\sim$50\%}  
+                $\rightarrow$ Memory-bound
+                \item \textbf{Rectangular support}  
+                $\rightarrow$ Real-world ready
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{11. Kết luận tổng quát - Nhân Ma Trận}
+\begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+        \begin{block}{Thành tựu đạt được}
+            \begin{itemize}
+                \item Speedup $\sim$4x với 8 threads
+                \item So sánh 3 paradigms song song
+                \item Xác định \textbf{Tiled} là tối ưu
+                \item Hỗ trợ ma trận không vuông
+            \end{itemize}
+        \end{block}
+    \end{column}
+
+    \begin{column}{0.5\textwidth}
+        \begin{block}{Bài học rút ra}
+            \begin{itemize}
+                \item Cache quan trọng hơn thread count
+                \item Blocking / Tiling = best practice
+                \item Memory bandwidth là bottleneck
+                \item Optimal threads = physical cores
+            \end{itemize}
+        \end{block}
+    \end{column}
+\end{columns}
+
+\vspace{0.3cm}
+\begin{block}{Hướng phát triển}
+    SIMD (AVX-512), Auto-tuning TILE\_SIZE, GPU (CUDA),  
+    So sánh với BLAS libraries (MKL, OpenBLAS)
+\end{block}
+\end{frame}
+
+%========================================================
+\section{So sánh tổng thể}
+
+\begin{frame}{So sánh: Dot Product vs Matrix Multiplication}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.95\textwidth]{comparison_best_algorithms.png}
+        \caption{So sánh best algorithms của cả 2 problems}
+    \end{figure}
+    
+    \vspace{0.2cm}
+    \textbf{Nhận xét:}
+    \begin{itemize}
+        \item Dot Product đạt efficiency cao hơn (70.5\% vs 48.4\%)
+        \item Matrix Mult bị giới hạn bởi cache locality
+        \item Cả 2 đều có xu hướng bão hòa tại T=16
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Tổng kết: So sánh tất cả 6 thuật toán}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.95\textwidth]{all_algorithms_speedup_bar.png}
+        \caption{Speedup với T=8 threads - Tất cả thuật toán}
+    \end{figure}
+    
+    \vspace{0.2cm}
+    \textbf{Top 3 Winners:}
+    \begin{itemize}
+        \item 🥇 Parallel For (Dot Product): 5.64x
+        \item 🥈 Manual (Dot Product): 5.31x  
+        \item 🥉 Tasks (Dot Product): 4.60x
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Cảm ơn}
+\vfill
+\centering
+{\LARGE \textbf{Cảm ơn thầy/cô đã lắng nghe!}} \\[0.4cm]
+
+{\large Rất mong nhận được câu hỏi và góp ý}
+
+\vfill
+\end{frame}
+
+\end{document}
